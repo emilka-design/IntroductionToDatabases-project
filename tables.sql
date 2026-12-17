@@ -1,17 +1,62 @@
 ﻿USE FurnitureForU;
 GO
 
-create table typesOfRooms (
+create table orderStatuses (
 	Id int identity(1,1) primary key,
-	nameOfRoom nvarchar(50) not null unique,
-	check (len(trim(nameOfRoom)) > 0),
-	description nvarchar(100) not null,
-	check (len(trim(description)) > 0)
+	code varchar(10) not null unique,
+	check (len(code) > 0 and code collate Latin1_General_BIN not like '%[^A-Z0-9_]%'),
+	statusName nvarchar(100) not null unique,
+	check (len(trim(statusName)) > 0)
+);
+
+create table paymentStatuses (
+	Id int identity(1,1) primary key,
+	code varchar(10) not null unique,
+	check (len(code) > 0 and code collate Latin1_General_BIN not like '%[^A-Z0-9_]%'),
+	statusName nvarchar(100) not null unique,
+	check (len(trim(statusName)) > 0)
+);
+
+create table paymentMethods (
+	Id int identity(1,1) primary key,
+	methodName nvarchar(100) not null unique,
+	check (len(trim(methodName)) > 0)
+);
+
+create table deliveryMethods (
+	Id int identity(1,1) primary key,
+	code varchar(10) not null unique,
+	check (len(code) > 0 and code collate Latin1_General_BIN not like '%[^A-Z0-9_]%'),
+	methodName nvarchar(100) not null unique,
+	check (len(trim(methodName)) > 0)
+);
+
+create table shipStatuses (
+	Id int identity(1,1) primary key,
+	code varchar(10) not null unique,
+	check (len(code) > 0 and code collate Latin1_General_BIN not like '%[^A-Z0-9_]%'),
+	statusName nvarchar(100) not null unique,
+	check (len(trim(statusName)) > 0)
+);
+
+create table productionStatuses (
+	Id int identity(1,1) primary key,
+	code varchar(10) not null unique,
+	check (len(code) > 0 and code collate Latin1_General_BIN not like '%[^A-Z0-9_]%'),
+	statusName nvarchar(50) not null unique,
+	check (len(trim(statusName)) > 0)
+);
+
+create table complaintStatuses (
+	Id int identity(1,1) primary key,
+	code varchar(10) not null unique,
+	check (len(code) > 0 and code collate Latin1_General_BIN not like '%[^A-Z0-9_]%'),
+	statusName nvarchar(50) not null unique,
+	check (len(trim(statusName)) > 0)
 );
 
 create table categories (
 	Id int identity(1,1) primary key,
-	roomTypeId int not null references typesOfRooms(Id),
 	groupName nvarchar(50) not null,
 	check (len(trim(groupName)) > 0)
 );
@@ -41,30 +86,6 @@ create table products (
 	isAvailableForSale bit not null default 1
 );
 
-create table parts (
-	Id int identity(1,1) primary key,
-	partName nvarchar(100) not null unique,
-	check (len(trim(partName)) > 0),
-	partType nvarchar(100) not null,
-	check (partType in (N'metal', N'tworzywo', N'element łączący')),
-	minimalAmount int not null,
-	check (minimalAmount >= 0),
-	deliveryTimeInDays int not null,
-	check (deliveryTimeInDays >= 0),
-	numInStock decimal(10,2) not null,
-	check (numInStock >= 0),
-	isAvailable bit not null default 1
-);
-
-create table productParts (
-	Id int identity(1,1) primary key,
-	productId int not null references products(Id),
-	partId int not null references parts(Id),
-	unique(productId, partId),
-	howManyRequired int not null,
-	check (howManyRequired > 0)
-);
-
 create table employees (
 	Id int identity(1,1) primary key,
 	firstName nvarchar(100) not null,
@@ -84,6 +105,22 @@ create table employees (
 	maxHoursDaily decimal(4,2) default 8.00 not null,
 	check (maxHoursDaily > 0 and maxHoursDaily <= 24),
 	isEmployed bit default 1 not null
+);
+
+create table workCalendar (
+	workDate date primary key,
+	isWorkingDay bit not null default 1,
+	note nvarchar(100) null
+);
+
+create table employeeAbsences (
+	Id int identity(1,1) primary key,
+	employeeId int not null references employees(Id),
+	dateFrom date not null,
+	dateTo date not null,
+	check (dateTo >= dateFrom),
+	reason nvarchar(100) not null,
+	check (len(trim(reason)) > 0)
 );
 
 create table customers (
@@ -134,8 +171,7 @@ create table orders (
 	extraServiceIncluded bit not null default 0,
 	extraServicePrice decimal(10,2) not null default 0,
 	check ((extraServiceIncluded = 0 and extraServicePrice = 0) or (extraServiceIncluded = 1 and extraServicePrice >= 0)),
-	orderStatus nvarchar(100) not null,
-	check (orderStatus in (N'Nowe', N'Oczekuje na akceptację', N'Oczekuje na płatność', N'W realizacji', N'Wysłane', N'Zrealizowane', N'Anulowane'))
+	orderStatusId int not null references orderStatuses(Id)
 );
 
 create table orderItems (
@@ -154,18 +190,15 @@ create table payments (
 	orderId int not null references orders(Id),
 	paidAmount decimal(10,2) not null,
 	check (paidAmount > 0),
-	paymentStatus nvarchar(100) not null,
-	check (paymentStatus in (N'Oczekująca', N'Zaksięgowana', N'Odrzucona')),
+	paymentStatusId int not null references paymentStatuses(Id),
 	paymentDate date default getDate(),
-	paymentMethod nvarchar(100) not null,
-	check (paymentMethod in (N'BLIK', N'Karta', N'Przelew'))
+	paymentMethodId int not null references paymentMethods(Id)
 );
 
 create table shippingStatus (
 	Id int identity(1,1) primary key,
 	orderId int not null unique references orders(Id),
-	deliveryMethod nvarchar(100) not null,
-	check (deliveryMethod in (N'Kurier gabarytowy', N'Transport firmowy', N'Odbiór osobisty')),
+	deliveryMethodId int not null references deliveryMethods(Id),
 	deliveryAddress nvarchar(200) not null,
 	check (len(trim(deliveryAddress)) > 0),
 	deliveryCost decimal(10,2) not null default 0,
@@ -173,22 +206,31 @@ create table shippingStatus (
 	shipDate date null,
 	deliverDate date null,
 	check (deliverDate is null or (shipDate is not null and deliverDate >= shipDate)),
-	shipStatus nvarchar(100) not null,
-	check (shipStatus in (N'Przygotowywana', N'Wysłana', N'Dostarczona'))
+	shipStatusId int not null references shipStatuses(Id)
 );
 
 create table productionPlan (
 	Id int identity(1,1) primary key,
 	productId int not null references products(Id),
-	employeeId int not null references employees(Id),
 	orderItemId int null references orderItems(Id),
 	quantity int not null,
 	check (quantity > 0),
 	startDate date not null,
 	plannedEndDate date not null,
 	check (plannedEndDate >= startDate),
-	productionStatus nvarchar(50) not null,
-	check (productionStatus in (N'Zaplanowane', N'W trakcie', N'Zakończone', N'Anulowane'))
+	productionStatusId int not null references productionStatuses(Id)
+);
+
+create table productionSchedule (
+	Id int identity(1,1) primary key,
+	productionPlanId int not null references productionPlan(Id),
+	employeeId int not null references employees(Id),
+	workDate date not null references workCalendar(workDate),
+	unique (productionPlanId, employeeId, workDate),
+	plannedHours decimal(4,2) not null,
+	check (plannedHours > 0 and plannedHours <= 24),
+	workedHours decimal(4,2) null,
+	check (workedHours is null or (workedHours >= 0 and workedHours <= 24))
 );
 
 create table complaints (
@@ -197,45 +239,8 @@ create table complaints (
 	reportDate date not null default getdate(),
 	reason nvarchar(255) not null,
 	check (len(trim(reason)) > 0),
-	complaintStatus nvarchar(50) not null,
-	check (complaintStatus in (N'Zgłoszona', N'Rozpatrywana', N'Uznana', N'Odrzucona')),
+	complaintStatusId int not null references complaintStatuses(Id),
 	verdict nvarchar(100) null,
 	check (verdict is null or len(trim(verdict)) > 0)
 );
-
-create table suppliers (
-	Id int identity(1,1) primary key,
-	companyName nvarchar(100) not null,
-	check (len(trim(companyName)) > 0),
-	nip nvarchar(10) not null unique,
-	check (len(nip) = 10 and nip not like N'%[^0-9]%'),
-	phoneNumber nvarchar(20) not null unique,
-	check (len(trim(phoneNumber)) >= 9),
-	email nvarchar(100) not null unique,
-	check (email like N'%_@_%._%'),
-	street nvarchar(100) not null,
-	check (len(trim(street)) > 0),
-	postalCode nvarchar(10) not null,
-	check (len(trim(postalCode)) >= 4),
-	city nvarchar(100) not null,
-	check (len(trim(city)) > 0),
-	country nvarchar(100) not null,
-	check (len(trim(country)) > 0)
-);
-
-create table supplyOrders (
-	Id int identity(1,1) primary key,
-	supplierId int not null references suppliers(Id),
-	partId int not null references parts(Id),
-	quantity int not null,
-	check (quantity > 0),
-	unitPrice decimal(10,2) not null,
-	check (unitPrice > 0),
-	orderDate date not null default getdate(),
-	expectedDeliveryDate date not null,
-	check (expectedDeliveryDate >= orderDate),
-	actualDeliveryDate date null,
-	check (actualDeliveryDate is null or actualDeliveryDate >= orderDate),
-	deliveryStatus nvarchar(50) not null,
-	check (deliveryStatus in (N'Zamówione', N'Dostarczone', N'Anulowane'))
-);
+GO
