@@ -113,3 +113,26 @@ begin
 end;
 GO
 
+--nie ksiegujemy platnosci do anulowanego zamowienia
+create or alter trigger trg_payments_blockIfCancelled
+on payments
+after insert, update
+as
+begin
+	set nocount on;
+
+	if exists (
+		select 1
+		from inserted i
+		join orders o on o.Id = i.orderId
+		join orderStatuses os on os.Id = o.orderStatusId
+		join paymentStatuses ps on ps.Id = i.paymentStatusId
+		where os.code = 'ANUL'
+		  and ps.code = 'ZAKS'
+	)
+	begin
+		;throw 50032, N'Nie można zaksięgować płatności do anulowanego zamówienia.', 1;
+	end;
+end;
+GO
+
