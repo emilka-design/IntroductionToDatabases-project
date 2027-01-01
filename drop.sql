@@ -13,6 +13,7 @@ drop view if exists dbo.v_productionProgress;
 GO
 
 drop procedure if exists dbo.usp_RegisterPayment;
+drop procedure if exists dbo.usp_CreateOrder;
 GO
 
 drop table if exists dbo.complaints;
